@@ -1,0 +1,195 @@
+<?xml version="1.0"?>
+<robot name="robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+    
+    <!--================参数===============-->
+    <!--base-->
+    <xacro:property name="base_length" value="0.4"/>
+    <xacro:property name="base_width" value="0.3"/>
+    <xacro:property name="base_height" value="0.1"/>
+    <xacro:property name="base_mass" value="2.0"/>
+
+    <!--lidar-->
+    <xacro:property name="lidar_radius" value="0.05"/>
+    <xacro:property name="lidar_width" value="0.02"/>
+    <xacro:property name="lidar_mass" value="0.1"/>
+    
+    <!--wheel-->
+    <xacro:property name="wheel_radius" value="0.04"/>
+    <xacro:property name="wheel_width" value="0.02"/>
+    <xacro:property name="wheel_x" value="0.1"/>
+    <xacro:property name="wheel_y" value="0.16"/>
+    <xacro:property name="wheel_z" value="-0.04"/>
+    <xacro:property name="wheel_mass" value="0.1"/>
+
+    <!--===============车身=================-->
+    <link name="base_link">
+        <visual>
+            <geometry>
+                <box size="${base_length} ${base_width} ${base_height}"/>
+            </geometry>
+            <material name="red">
+                <color rgba="1 0 0 1"/>
+            </material>
+        </visual>
+        <collision>
+            <geometry>
+                <box size="${base_length} ${base_width} ${base_height}"/>
+            </geometry>
+        </collision>
+        <inertial>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <mass value="${base_mass}"/>
+            <inertia ixx="${base_mass * (base_height**2 + base_width**2) / 12.0}" 
+                    ixy="0" 
+                    ixz="0" 
+                    iyy="${base_mass * (base_height**2 + base_length**2) / 12.0}" 
+                    iyz="0" 
+                    izz="${base_mass * (base_length**2 + base_width**2) / 12.0}"/>
+        </inertial>
+    </link>
+
+    <!--===========车轮构造函数==============-->
+    <xacro:macro name="wheels" params="name x y z">
+        <!--造车轮-->
+        <link name="${name}_link">
+            <visual>
+                <geometry>
+                    <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+                </geometry>
+                <material name="blue">
+                    <color rgba="0 0 1 1"/>
+                </material>
+                <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+            </visual>
+            <!--碰撞-->
+            <collision>
+                <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+                <geometry>
+                    <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+                </geometry>
+            </collision>
+            <!--惯性-->
+            <inertial>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <mass value="${wheel_mass}"/>
+                <inertia ixx="${wheel_mass * (3*wheel_radius**2 + wheel_width**2) / 12.0}" 
+                        ixy="0" 
+                        ixz="0" 
+                        iyy="${wheel_mass * wheel_radius**2 / 2.0}" 
+                        iyz="0" 
+                        izz="${wheel_mass * (3*wheel_radius**2 + wheel_width**2) / 12.0}"/>
+            </inertial>
+        </link>
+        <!--连接-->
+        <joint name="${name}_joint" type="continuous">
+            <parent link="base_link"/>
+            <child link="${name}_link"/>
+            <origin xyz="${x} ${y} ${z}" rpy="0 0 0"/>
+            <axis xyz="0 1 0"/>
+        </joint>
+    </xacro:macro>
+
+    <!--===============雷达=================-->
+    <link name="lidar_link">
+        <visual>
+            <geometry>
+                <cylinder radius="${lidar_radius}" length="${lidar_width}"/>
+            </geometry>
+            <material name="black">
+                <color rgba="0 0 0 1"/>
+            </material>
+        </visual>
+        <collision>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <geometry>
+                <cylinder radius="${lidar_radius}" length="${lidar_width}"/>
+            </geometry>
+        </collision>
+        <inertial>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <mass value="${lidar_mass}"/>
+            <inertia ixx="${lidar_mass * (3*lidar_radius**2 + lidar_width**2) / 12.0}" 
+                    ixy="0" 
+                    ixz="0" 
+                    iyy="${lidar_mass * (3*lidar_radius**2 + lidar_width**2) / 12.0}" 
+                    iyz="0" 
+                    izz="${lidar_mass * lidar_radius**2 / 2.0}"/>
+        </inertial>
+    </link>
+
+    <!--===============IMU=================-->
+
+    <!--===============连接=================-->
+    <!--轮子和车身-->
+    <xacro:wheels name="fl_wheel" 
+                x="${wheel_x}" 
+                y="${wheel_y}" 
+                z="${wheel_z}"/>
+    <xacro:wheels name="rl_wheel" 
+                x="${-wheel_x}" 
+                y="${wheel_y}" 
+                z="${wheel_z}"/>
+    <xacro:wheels name="fr_wheel" 
+                x="${wheel_x}" 
+                y="${-wheel_y}"
+                z="${wheel_z}"/>
+    <xacro:wheels name="rr_wheel" 
+                x="${-wheel_x}" 
+                y="${-wheel_y}" 
+                z="${wheel_z}"/>
+
+    <!--雷达和车身-->
+    <joint name="lidar_joint" type="fixed">
+        <parent link="base_link"/>
+        <child link="lidar_link"/>
+        <origin xyz="0 0 ${base_height/2 + lidar_width/2}" rpy="0 0 0"/>
+    </joint>
+    
+    <!--===============gazebo==============-->
+    <!--雷达-->
+    <gazebo reference="lidar_link">
+        <sensor name='lidar_sensor' type='gpu_lidar'>
+            <topic>lidar</topic>
+            <update_rate>10</update_rate>
+            <ray>
+                <scan>
+                    <horizontal>
+                        <samples>360</samples>
+                        <resolution>1</resolution>
+                        <min_angle>-3.141592</min_angle>
+                        <max_angle>3.141592</max_angle>
+                    </horizontal>
+                    <vertical>
+                        <samples>1</samples>
+                        <resolution>0.01</resolution>
+                        <min_angle>0</min_angle>
+                        <max_angle>0</max_angle>
+                    </vertical>
+                </scan>
+                <range>
+                    <min>0.08</min>
+                    <max>10.0</max>
+                    <resolution>0.01</resolution>
+                </range>
+            </ray>
+            <always_on>1</always_on>
+            <visualize>true</visualize>
+        </sensor>
+    </gazebo>
+
+    <!--车轮-->
+    <!--已经在构造函数中实现-->
+
+    <!-- =============== gz_ros2_control =============== -->
+
+    <gazebo>
+        <plugin
+            filename="gz-sim-velocity-control-system"
+            name="gz::sim::systems::VelocityControl">
+
+            <topic>cmd_vel</topic>
+
+        </plugin>
+    </gazebo>
+    
+</robot>
