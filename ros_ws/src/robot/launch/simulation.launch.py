@@ -24,14 +24,14 @@ def cleanup_gazebo(context):
     """
 
     subprocess.run(
-        ['pkill', '-TERM', '-f', 'gz-sim-main.*empty.sdf'],
+        ['pkill', '-TERM', '-f', 'gz-sim-main.*compitition.sdf'],
         check=False
     )
 
     time.sleep(0.5)
 
     subprocess.run(
-        ['pkill', '-KILL', '-f', 'gz-sim-main.*empty.sdf'],
+        ['pkill', '-KILL', '-f', 'gz-sim-main.*compitition.sdf'],
         check=False
     )
 
@@ -80,7 +80,7 @@ def generate_launch_description():
     world_file = os.path.join(
         robot_pkg, 
         'worlds',
-        'empty.sdf'
+        'compitition.sdf'
     )
 
     gazebo = IncludeLaunchDescription(
@@ -139,7 +139,9 @@ def generate_launch_description():
             # Gazebo -> ROS2
             '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
             # ROS2 -> Gazebo
-            '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist'
+            '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+            '/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+            '/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V',
         ],
 
         output='screen'

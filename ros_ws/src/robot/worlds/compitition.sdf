@@ -1,0 +1,151 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <world name="competition">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system"
+      name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system"
+      name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system"
+      name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system"
+      name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <scene>
+      <ambient>0.75 0.75 0.75 1</ambient>
+      <background>0.82 0.86 0.90 1</background>
+      <shadows>true</shadows>
+      <grid>false</grid>
+    </scene>
+
+    <light type="directional" name="sun">
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!--
+      坐标约定：俯视图中 +x 向右、+y 向上，场地中心为 (0, 0)。
+      地板顶面为 z=0.002。彩色区域只作为地面标记；围墙、转盘、
+      二维码板和黑色障碍柱带 collision，可在雷达扫描平面与其相交时被扫描。
+    -->
+    <model name="competition_map">
+      <static>true</static>
+      <link name="map_link">
+
+        <!-- 2.4 x 2.4 m 场地地板。 -->
+        <collision name="floor_collision">
+          <pose>0 0 -0.008 0 0 0</pose>
+          <geometry><box><size>2.4 2.4 0.02</size></box></geometry>
+        </collision>
+        <visual name="floor_visual">
+          <pose>0 0 0.001 0 0 0</pose>
+          <geometry><box><size>2.4 2.4 0.002</size></box></geometry>
+          <material>
+            <ambient>0.94 0.94 0.92 1</ambient>
+            <diffuse>0.94 0.94 0.92 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- 宽 0.4 m 的中央灰色十字车道。 -->
+        <visual name="vertical_lane">
+          <pose>0 0 0.0025 0 0 0</pose>
+          <geometry><box><size>0.4 2.4 0.001</size></box></geometry>
+          <material>
+            <ambient>0.48 0.50 0.52 1</ambient>
+            <diffuse>0.48 0.50 0.52 1</diffuse>
+          </material>
+        </visual>
+        <visual name="horizontal_lane">
+          <pose>0 0 0.0026 0 0 0</pose>
+          <geometry><box><size>2.4 0.4 0.001</size></box></geometry>
+          <material>
+            <ambient>0.48 0.50 0.52 1</ambient>
+            <diffuse>0.48 0.50 0.52 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- 四个 0.45 x 0.45 m 黄色区。 -->
+        <visual name="yellow_top_left">
+          <pose>-0.425 0.425 0.0025 0 0 0</pose>
+          <geometry><box><size>0.45 0.45 0.001</size></box></geometry>
+          <material><ambient>1 0.78 0.02 1</ambient><diffuse>1 0.78 0.02 1</diffuse></material>
+        </visual>
+        <visual name="yellow_top_right">
+          <pose>0.425 0.425 0.0025 0 0 0</pose>
+          <geometry><box><size>0.45 0.45 0.001</size></box></geometry>
+          <material><ambient>1 0.78 0.02 1</ambient><diffuse>1 0.78 0.02 1</diffuse></material>
+        </visual>
+        <visual name="yellow_bottom_left">
+          <pose>-0.425 -0.425 0.0025 0 0 0</pose>
+          <geometry><box><size>0.45 0.45 0.001</size></box></geometry>
+          <material><ambient>1 0.78 0.02 1</ambient><diffuse>1 0.78 0.02 1</diffuse></material>
+        </visual>
+        <visual name="yellow_bottom_right">
+          <pose>0.425 -0.425 0.0025 0 0 0</pose>
+          <geometry><box><size>0.45 0.45 0.001</size></box></geometry>
+          <material><ambient>1 0.78 0.02 1</ambient><diffuse>1 0.78 0.02 1</diffuse></material>
+        </visual>
+
+        <!-- 两个 0.30 x 0.30 m 启停区。 -->
+        <visual name="start_stop_1">
+          <pose>1.05 1.05 0.0025 0 0 0</pose>
+          <geometry><box><size>0.30 0.30 0.001</size></box></geometry>
+          <material><ambient>0.10 0.72 0.28 1</ambient><diffuse>0.10 0.72 0.28 1</diffuse></material>
+        </visual>
+        <visual name="start_stop_2">
+          <pose>1.05 -1.05 0.0025 0 0 0</pose>
+          <geometry><box><size>0.30 0.30 0.001</size></box></geometry>
+          <material><ambient>0.10 0.72 0.28 1</ambient><diffuse>0.10 0.72 0.28 1</diffuse></material>
+        </visual>
+
+        <!-- 暂存区长边竖放；粗加工区长边横放。 -->
+        <visual name="storage_area">
+          <pose>-1.125 0 0.0025 0 0 0</pose>
+          <geometry><box><size>0.15 0.58 0.001</size></box></geometry>
+          <material><ambient>0.10 0.62 0.86 1</ambient><diffuse>0.10 0.62 0.86 1</diffuse></material>
+        </visual>
+        <visual name="rough_processing_area">
+          <pose>0 -1.125 0.0025 0 0 0</pose>
+          <geometry><box><size>0.58 0.15 0.001</size></box></geometry>
+          <material><ambient>0.92 0.38 0.10 1</ambient><diffuse>0.92 0.38 0.10 1</diffuse></material>
+        </visual>
+
+        <!-- 原料区转盘：示例随机位置 x=0、y=1.28，直径 0.30 m，高 0.09 m。 -->
+        <collision name="raw_material_turntable_collision">
+          <pose>0 1.28 0.047 0 0 0</pose>
+          <geometry><cylinder><radius>0.15</radius><length>0.09</length></cylinder></geometry>
+        </collision>
+        <visual name="raw_material_turntable_visual">
+          <pose>0 1.28 0.047 0 0 0</pose>
+          <geometry><cylinder><radius>0.15</radius><length>0.09</length></cylinder></geometry>
+          <material><ambient>0.78 0.12 0.10 1</ambient><diffuse>0.78 0.12 0.10 1</diffuse></material>
+        </visual>
+
+        <!-- A4 横放二维码板：右侧示例随机 y=0.12，板宽 0.297、高 0.210 m。 -->
+        <collision name="qr_board_collision">
+          <pose>1.17 0.12 0.107 0 0 0</pose>
+          <geometry><box><size>0.02 0.297 0.210</size></box></geometry>
+        </collision>
+        <visual name="qr_board_visual">
+          <pose>1.17 0.12 0.107 0 0 0</pose>
+          <geometry><box><size>0.02 0.297 0.210</size></box></geometry>
+          <material><ambient>0.97 0.97 0.97 1</ambient><diffuse>0.97 0.97 0.97 1</diffuse></material>
+        </visual>
+        <visual name="qr_code_visual">
+          <pose>1.159 0.12 0.107 0 0 0</pose>
+          <geometry><box><size>0.002 0.08 0.08</size></box></geometry>
+          <material><ambient>0.02 0.02 0.02 1</ambient><diffuse>0.02 0.02 0.02 1</diffuse></material>
+        </visual>
+
+      </link>
+    </model>
+  </world>
+</sdf>

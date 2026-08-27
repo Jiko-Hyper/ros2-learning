@@ -1,0 +1,317 @@
+planner_server:
+  ros__parameters:
+    use_sim_time: true
+
+    # 期望规划频率，当前主要用于监测
+    expected_planner_frequency: 1.0
+
+    # 要加载的规划器名称列表
+    planner_plugins: ["GridBased"]
+
+    # GridBased 是我们给这个插件起的 ID
+    GridBased:
+      plugin: "nav2_navfn_planner::NavfnPlanner"
+
+      # 目标点不可达时，允许在目标附近 5 cm 内寻找可达点
+      tolerance: 0.05
+
+      # true 使用 A*，false 使用 Dijkstra
+      use_astar: true
+
+      # 不允许路径穿过未知区域
+      allow_unknown: false
+
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      use_sim_time: true
+
+      # 全局代价地图使用 map 坐标系
+      global_frame: map
+
+      # 机器人本体坐标系
+      robot_base_frame: base_link
+
+      update_frequency: 2.0
+      publish_frequency: 1.0
+
+      transform_tolerance: 0.5
+
+      # 与原始地图保持相同分辨率
+      resolution: 0.01
+
+      # 全局地图固定，不跟着机器人移动
+      rolling_window: false
+
+      # 当前地图没有灰色未知区域
+      track_unknown_space: false
+
+      # 使用机器人真实的 0.40 m × 0.30 m 矩形车体
+      footprint: "[[0.20, 0.15], [0.20, -0.15], [-0.20, -0.15], [-0.20, 0.15]]"
+      footprint_padding: 0.01
+
+      # 当前只加载静态层和膨胀层
+      plugins: ["static_layer", "inflation_layer"]
+
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.01
+        cost_scaling_factor: 8.0
+
+      always_send_full_costmap: true
+
+controller_server:
+  ros__parameters:
+    use_sim_time: true
+
+    # 每秒计算 10 次速度指令
+    controller_frequency: 10.0
+
+    # 最多等待局部代价地图更新 0.5 秒
+    costmap_update_timeout: 0.5
+
+    # 从这个话题读取机器人实际速度
+    odom_topic: /odom
+
+    # 你的 Gazebo 接口是 geometry_msgs/msg/Twist
+    # 因此必须关闭 TwistStamped
+    enable_stamped_cmd_vel: false
+
+    # 小于这些数值的里程计速度按 0 处理
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.001
+    min_theta_velocity_threshold: 0.001
+
+    # 控制器暂时计算失败时，允许等待 0.3 秒
+    failure_tolerance: 0.3
+
+    # 加载三个插件组
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["goal_checker"]
+    controller_plugins: ["FollowPath"]
+
+    # --------------------------------------------------
+    # 1. 进度检查器：判断机器人是否被卡住
+    # --------------------------------------------------
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+
+      # 10 秒内至少移动 3cm
+      required_movement_radius: 0.03
+      movement_time_allowance: 10.0
+
+    # --------------------------------------------------
+    # 2. 到达检查器：判断是否到达终点
+    # --------------------------------------------------
+    goal_checker:
+      plugin: "nav2_controller::SimpleGoalChecker"
+
+      # 位置距离目标 5cm 内
+      xy_goal_tolerance: 0.05
+
+      # 方向误差 0.15rad，约 8.6°
+      yaw_goal_tolerance: 0.15
+
+      stateful: true
+
+    # --------------------------------------------------
+    # 3. 真正计算速度的 DWB 控制器
+    # --------------------------------------------------
+    FollowPath:
+      plugin: "dwb_core::DWBLocalPlanner"
+
+      xy_goal_tolerance: 0.05
+      
+      debug_trajectory_details: true
+
+      # 第一阶段只允许前进，不允许后退
+      min_vel_x: 0.0
+      max_vel_x: 0.15
+
+      # 暂时关闭麦克纳姆轮横向移动
+      min_vel_y: 0.0
+      max_vel_y: 0.0
+
+      # 最大旋转速度
+      max_vel_theta: 0.6
+
+      min_speed_xy: 0.0
+      max_speed_xy: 0.15
+      min_speed_theta: 0.0
+
+      # 加速度限制
+      acc_lim_x: 0.3
+      acc_lim_y: 0.0
+      acc_lim_theta: 0.8
+
+      # 减速度限制必须写成负数
+      decel_lim_x: -0.3
+      decel_lim_y: 0.0
+      decel_lim_theta: -0.8
+
+      # 速度采样数量
+      vx_samples: 10
+      vy_samples: 1
+      vtheta_samples: 20
+
+      # 每组速度向前模拟 1.5 秒
+      sim_time: 1.5
+
+      linear_granularity: 0.02
+      angular_granularity: 0.025
+      transform_tolerance: 0.2
+
+      # 低于 0.05m/s，认为机器人基本停止
+      trans_stopped_velocity: 0.05
+
+      short_circuit_trajectory_evaluation: true
+      stateful: true
+
+      # 对候选轨迹进行评分的评价器
+      critics:
+        - "RotateToGoal"
+        - "Oscillation"
+        - "ObstacleFootprint"
+        - "GoalAlign"
+        - "PathAlign"
+        - "PathDist"
+        - "GoalDist"
+
+      ObstacleFootprint.scale: 0.02
+
+      PathAlign.scale: 32.0
+      PathAlign.forward_point_distance: 0.1
+
+      GoalAlign.scale: 24.0
+      GoalAlign.forward_point_distance: 0.1
+
+      PathDist.scale: 32.0
+      GoalDist.scale: 24.0
+
+      RotateToGoal.scale: 32.0
+      RotateToGoal.slowing_factor: 5.0
+      RotateToGoal.lookahead_time: -1.0
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      use_sim_time: true
+
+      # 局部地图内部每秒更新 5 次
+      update_frequency: 5.0
+
+      # 每秒向 RViz 发布 2 次
+      publish_frequency: 2.0
+
+      # 局部控制使用连续、平滑的 odom 坐标系
+      global_frame: odom
+      robot_base_frame: base_link
+
+      transform_tolerance: 0.5
+
+      # 局部地图跟随机器人移动
+      rolling_window: true
+
+      # 机器人周围 2m × 2m
+      width: 2
+      height: 2
+
+      resolution: 0.01
+
+      # 局部控制与全局规划使用同一个矩形 footprint
+      footprint: "[[0.20, 0.15], [0.20, -0.15], [-0.20, -0.15], [-0.20, 0.15]]"
+      footprint_padding: 0.01
+
+      track_unknown_space: false
+
+      plugins:
+        - "static_layer"
+        - "obstacle_layer"
+        - "inflation_layer"
+
+      # --------------------------------------------------
+      # 原始固定地图
+      # --------------------------------------------------
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_topic: /map
+        map_subscribe_transient_local: true
+
+      # --------------------------------------------------
+      # 激光雷达实时障碍物
+      # --------------------------------------------------
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+
+        observation_sources: lidar
+
+        lidar:
+          topic: /lidar
+          data_type: "LaserScan"
+
+          clearing: true
+          marking: true
+
+          max_obstacle_height: 2.0
+
+          # 你的仿真雷达范围约为 0.1～1.0m
+          obstacle_min_range: 0.10
+          obstacle_max_range: 0.90
+
+          raytrace_min_range: 0.10
+          raytrace_max_range: 1.00
+
+          inf_is_valid: true
+
+      # --------------------------------------------------
+      # 障碍物周围的危险区域
+      # --------------------------------------------------
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.18
+        cost_scaling_factor: 8.0
+
+      always_send_full_costmap: true
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: true
+
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: /odom
+
+    transform_tolerance: 0.5
+
+    # 行为树每隔10毫秒执行一次
+    bt_loop_duration: 10
+
+    # 对Action Server请求的默认等待时间，单位毫秒
+    default_server_timeout: 20
+    default_cancel_timeout: 50
+
+    # 等待所需服务出现的时间，单位毫秒
+    wait_for_service_timeout: 1000
+
+    # 默认不在运行期间反复重新读取XML
+    always_reload_bt_xml: false
+
+    # 目前只加载单目标点导航
+    navigators: ["navigate_to_pose"]
+
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
+
+      goal_blackboard_id: goal
+      path_blackboard_id: path
+      tracking_feedback_blackboard_id: tracking_feedback
+
+      enable_groot_monitoring: false
+      groot_server_port: 1667
+      search_window: 2.0
