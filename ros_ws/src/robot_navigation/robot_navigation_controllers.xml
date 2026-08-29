@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<class_libraries>
+  <library path="robot_navigation_controllers">
+    <class type="robot_navigation::OrthogonalSegmentController" base_class_type="nav2_core::Controller">
+      <description>Stop-turn-drive controller for orthogonal path segments.</description>
+    </class>
+  </library>
+</class_libraries>

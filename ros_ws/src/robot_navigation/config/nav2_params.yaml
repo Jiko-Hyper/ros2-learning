@@ -8,18 +8,14 @@ planner_server:
     # 要加载的规划器名称列表
     planner_plugins: ["GridBased"]
 
-    # GridBased 是我们给这个插件起的 ID
+    # 四邻域 A* 只生成水平和垂直线段，并用转弯代价减少拐点
     GridBased:
-      plugin: "nav2_navfn_planner::NavfnPlanner"
-
-      # 目标点不可达时，允许在目标附近 5 cm 内寻找可达点
-      tolerance: 0.05
-
-      # true 使用 A*，false 使用 Dijkstra
-      use_astar: true
-
-      # 不允许路径穿过未知区域
+      plugin: "robot_navigation::FourNeighborAStarPlanner"
+      turn_penalty: 8.0
+      cost_penalty: 2.0
+      max_planning_time: 1.0
       allow_unknown: false
+      max_traversable_cost: 252
 
 
 global_costmap:
@@ -47,8 +43,8 @@ global_costmap:
       # 当前地图没有灰色未知区域
       track_unknown_space: false
 
-      # 使用机器人真实的 0.40 m × 0.30 m 矩形车体
-      footprint: "[[0.20, 0.15], [0.20, -0.15], [-0.20, -0.15], [-0.20, 0.15]]"
+      # 覆盖车身和车轮水平投影的 0.30 m × 0.34 m 矩形
+      footprint: "[[0.15, 0.17], [0.15, -0.17], [-0.15, -0.17], [-0.15, 0.17]]"
       footprint_padding: 0.01
 
       # 当前只加载静态层和膨胀层
@@ -96,13 +92,15 @@ controller_server:
     controller_plugins: ["FollowPath"]
 
     # --------------------------------------------------
-    # 1. 进度检查器：判断机器人是否被卡住
+    # 1. 进度检查器：平移或原地转向都算有进度
     # --------------------------------------------------
     progress_checker:
-      plugin: "nav2_controller::SimpleProgressChecker"
+      plugin: "nav2_controller::PoseProgressChecker"
 
-      # 10 秒内至少移动 3cm
+      # 10 秒内至少平移 3cm，或旋转 0.01rad（约 0.57°）
+      # 避免在直角处原地转向时被误判为 Failed to make progress
       required_movement_radius: 0.03
+      required_movement_angle: 0.01
       movement_time_allowance: 10.0
 
     # --------------------------------------------------
@@ -114,88 +112,29 @@ controller_server:
       # 位置距离目标 5cm 内
       xy_goal_tolerance: 0.05
 
-      # 方向误差 0.15rad，约 8.6°
-      yaw_goal_tolerance: 0.15
+      # 方向误差 0.03rad，约 1.7°，保证下一段导航不会从斜向开始
+      yaw_goal_tolerance: 0.03
 
       stateful: true
 
     # --------------------------------------------------
-    # 3. 真正计算速度的 DWB 控制器
+    # 3. 正交分段控制器：先原地转向，再沿一条直线行驶
     # --------------------------------------------------
     FollowPath:
-      plugin: "dwb_core::DWBLocalPlanner"
+      plugin: "robot_navigation::OrthogonalSegmentController"
 
-      xy_goal_tolerance: 0.05
-      
-      debug_trajectory_details: true
+      # 任意时刻只输出 linear.x 或 angular.z，linear.y 始终为零
+      max_linear_speed: 0.15
+      min_linear_speed: 0.03
+      max_angular_speed: 0.6
+      min_angular_speed: 0.08
 
-      # 第一阶段只允许前进，不允许后退
-      min_vel_x: 0.0
-      max_vel_x: 0.15
+      linear_gain: 0.8
+      angular_gain: 1.5
 
-      # 暂时关闭麦克纳姆轮横向移动
-      min_vel_y: 0.0
-      max_vel_y: 0.0
-
-      # 最大旋转速度
-      max_vel_theta: 0.6
-
-      min_speed_xy: 0.0
-      max_speed_xy: 0.15
-      min_speed_theta: 0.0
-
-      # 加速度限制
-      acc_lim_x: 0.3
-      acc_lim_y: 0.0
-      acc_lim_theta: 0.8
-
-      # 减速度限制必须写成负数
-      decel_lim_x: -0.3
-      decel_lim_y: 0.0
-      decel_lim_theta: -0.8
-
-      # 速度采样数量
-      vx_samples: 10
-      vy_samples: 1
-      vtheta_samples: 20
-
-      # 每组速度向前模拟 1.5 秒
-      sim_time: 1.5
-
-      linear_granularity: 0.02
-      angular_granularity: 0.025
-      transform_tolerance: 0.2
-
-      # 低于 0.05m/s，认为机器人基本停止
-      trans_stopped_velocity: 0.05
-
-      short_circuit_trajectory_evaluation: true
-      stateful: true
-
-      # 对候选轨迹进行评分的评价器
-      critics:
-        - "RotateToGoal"
-        - "Oscillation"
-        - "ObstacleFootprint"
-        - "GoalAlign"
-        - "PathAlign"
-        - "PathDist"
-        - "GoalDist"
-
-      ObstacleFootprint.scale: 0.02
-
-      PathAlign.scale: 32.0
-      PathAlign.forward_point_distance: 0.1
-
-      GoalAlign.scale: 24.0
-      GoalAlign.forward_point_distance: 0.1
-
-      PathDist.scale: 32.0
-      GoalDist.scale: 24.0
-
-      RotateToGoal.scale: 32.0
-      RotateToGoal.slowing_factor: 5.0
-      RotateToGoal.lookahead_time: -1.0
+      # 到达拐点后停车并原地转向，再开始下一条直线
+      yaw_tolerance: 0.025
+      corner_tolerance: 0.02
 
 local_costmap:
   local_costmap:
@@ -224,7 +163,7 @@ local_costmap:
       resolution: 0.01
 
       # 局部控制与全局规划使用同一个矩形 footprint
-      footprint: "[[0.20, 0.15], [0.20, -0.15], [-0.20, -0.15], [-0.20, 0.15]]"
+      footprint: "[[0.15, 0.17], [0.15, -0.17], [-0.15, -0.17], [-0.15, 0.17]]"
       footprint_padding: 0.01
 
       track_unknown_space: false
@@ -293,7 +232,9 @@ bt_navigator:
     bt_loop_duration: 10
 
     # 对Action Server请求的默认等待时间，单位毫秒
-    default_server_timeout: 20
+    # 行为树动作客户端等待服务端接收 goal 的时间（毫秒）
+    # 20ms 在上一段刚结束时过短，会让下一段导航误报 error 107
+    default_server_timeout: 1000
     default_cancel_timeout: 50
 
     # 等待所需服务出现的时间，单位毫秒

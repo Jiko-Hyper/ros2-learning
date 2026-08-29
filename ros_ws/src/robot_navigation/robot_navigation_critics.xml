@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<class_libraries>
+  <library path="robot_navigation_critics">
+    <class
+      type="robot_navigation::OrthogonalMotionCritic"
+      base_class_type="dwb_core::TrajectoryCritic">
+      <description>
+        Allows only one of longitudinal, lateral, or angular velocity at a time
+        so that the robot uses straight segments and in-place rotations.
+      </description>
+    </class>
+  </library>
+</class_libraries>

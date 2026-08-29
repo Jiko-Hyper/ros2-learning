@@ -4,7 +4,8 @@
 
   <BehaviorTree ID="MainTree">
 
-    <Sequence name="PlanThenFollow">
+    <!-- 一次生成完整四邻域路径，避免拐点附近重规划导致线段方向反复切换。 -->
+    <Sequence name="PlanAndFollowOrthogonalSegments">
 
       <ComputePathToPose
         goal="{goal}"

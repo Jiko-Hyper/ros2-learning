@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<class_libraries>
+  <library path="robot_navigation_planners">
+    <class
+      type="robot_navigation::FourNeighborAStarPlanner"
+      base_class_type="nav2_core::GlobalPlanner">
+      <description>
+        Direction-aware four-neighbor A* planner that generates horizontal and
+        vertical path segments with explicit right-angle corners.
+      </description>
+    </class>
+  </library>
+</class_libraries>
